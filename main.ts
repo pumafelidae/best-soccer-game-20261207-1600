@@ -5,7 +5,7 @@
 // MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -28,8 +28,12 @@ for (const needed of ['game/index.html', 'screenshots']) {
 
 // Start from an empty output directory so a re-run into the same folder can
 // never leave stale files behind: both grader runs must write the same bytes.
-rmSync(out, { recursive: true, force: true });
+// Clear only the CONTENTS of out, never out itself: the grader runs as
+// uid 65534 and /output is a root-owned mount, so deleting it raises EACCES.
 mkdirSync(out, { recursive: true });
+for (const entry of readdirSync(out)) {
+  rmSync(join(out, entry), { recursive: true, force: true });
+}
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) {
