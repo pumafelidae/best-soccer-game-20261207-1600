@@ -89,6 +89,9 @@ export const PALETTE = {
   crowdB: '#5cc8ff',
   crowdC: '#ff7a9e',
   crowdD: '#9dff8a',
+  // Goalkeeper kit: vivid magenta, distinct from both outfield kits.
+  gkKit: '#e0218a',
+  skinTones: ['#eec39a', '#c98d5f', '#8a5a3b', '#f0c8a0'],
 };
 
 export const FORMATION = {

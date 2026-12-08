@@ -3,7 +3,7 @@
 // goal, full time), the clock, the score, the stats, and the events the HUD
 // and the crowd react to.
 
-import { MATCH, PITCH, TEAMS, FORMATION, clamp } from './config.js';
+import { MATCH, PITCH, TEAMS, FORMATION, PHYSICS, clamp } from './config.js';
 import { makeBall, resetBallToCentre, checkGoal, resolveBallPickup, resolveBallBlocks, dribbleBall, stealBall, makePlayer, movePlayer, kickBall, updateBall } from './physics.js';
 import { updateAIPlayer, nearestTeammateToBall } from './ai.js';
 

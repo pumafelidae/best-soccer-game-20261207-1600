@@ -2,6 +2,13 @@
 // One clear job: everything the eye sees — the aurora night sky, the stands
 // and their crowd, the marked pitch, the goals, the kits, the ball, the glass
 // scoreboard, the banners and the menu and full-time screens.
+//
+// v2 (8 Des 2026): real human player figures instead of numbered circles —
+// drop shadow, swinging legs, shorts, shaded torso, arms, head with kit
+// headband, chest number badge; lean follows p.facing. Stadium rebuilt with
+// 3-tier figurine crowd, floodlight towers + light cones, pitch light
+// gradient + vignette + grass texture, denser goal nets. Menu title moved
+// into the sky band so the middle of the pitch stays clear.
 
 import { PITCH, TEAMS, STADIUM, PALETTE, clamp } from './config.js';
 import { PHASE, clockText, possessionPercent } from './match.js';
@@ -83,20 +90,67 @@ function drawAuroraSky(ctx, t) {
 }
 
 function drawStands(ctx, t, excitement) {
-  // Stands: two tiers of crowd dots that bounce when the crowd roars.
-  const bounce = excitement > 0.15 ? Math.sin(t * 14) * 5 * excitement : Math.sin(t * 2) * 1;
-  for (const tier of [0, 1]) {
-    const yBase = 108 + tier * 22;
-    ctx.fillStyle = tier === 0 ? '#0d1730' : '#0a1226';
-    ctx.fillRect(0, yBase - 12, W, 22);
-    const colors = [PALETTE.crowdA, PALETTE.crowdB, PALETTE.crowdC, PALETTE.crowdD, '#ffffff'];
-    for (let i = 0; i < 190; i++) {
-      const x = 8 + i * 6.7;
-      const bob = ((i * 7 + tier * 13) % 5 === 0) ? bounce : bounce * 0.3;
-      ctx.fillStyle = colors[(i + tier * 3) % colors.length];
-      ctx.globalAlpha = 0.85;
+  // Floodlight towers: dark masts with a lamp panel, standing behind the stands.
+  for (const fx of [90, W - 90]) {
+    ctx.fillStyle = '#0a1226';
+    ctx.fillRect(fx - 3, 30, 6, 62);
+    ctx.fillStyle = '#131f3d';
+    ctx.beginPath();
+    ctx.roundRect(fx - 26, 14, 52, 18, 4);
+    ctx.fill();
+    for (let l = 0; l < 4; l++) {
+      ctx.fillStyle = '#fff6cf';
       ctx.beginPath();
-      ctx.arc(x, yBase + bob * 0.4, 2.6, 0, Math.PI * 2);
+      ctx.arc(fx - 18 + l * 12, 23, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Light cone washing down toward the pitch.
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const cone = ctx.createLinearGradient(0, 32, 0, 420);
+    cone.addColorStop(0, 'rgba(255, 244, 200, 0.10)');
+    cone.addColorStop(1, 'rgba(255, 244, 200, 0)');
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(fx - 20, 32);
+    ctx.lineTo(fx + 20, 32);
+    ctx.lineTo(fx + (fx < W / 2 ? 250 : -250), 430);
+    ctx.lineTo(fx - (fx < W / 2 ? 250 : -250), 430);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  // Stands: dark structure, three tiers of crowd figurines (head + body)
+  // that bounce when the crowd roars, each tier with a railing line.
+  const bounce = excitement > 0.15 ? Math.sin(t * 14) * 5 * excitement : Math.sin(t * 2) * 1;
+  ctx.fillStyle = '#0a1226';
+  ctx.fillRect(0, 84, W, 66);
+  const colors = [PALETTE.crowdA, PALETTE.crowdB, PALETTE.crowdC, PALETTE.crowdD, '#ffffff', '#ff9d5c'];
+  for (let tier = 0; tier < 3; tier++) {
+    const yBase = 98 + tier * 18;
+    ctx.fillStyle = tier === 1 ? '#0d1730' : '#0a1226';
+    ctx.fillRect(0, yBase - 9, W, 18);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, yBase - 9);
+    ctx.lineTo(W, yBase - 9);
+    ctx.stroke();
+    for (let i = 0; i < 150; i++) {
+      const x = 10 + i * 8.5;
+      const jitter = ((i * 13 + tier * 7) % 3) - 1;
+      const bob = ((i * 7 + tier * 13) % 5 === 0) ? bounce : bounce * 0.3;
+      const c = colors[(i + tier * 3) % colors.length];
+      // Body.
+      ctx.fillStyle = c;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.roundRect(x - 2.8, yBase - 1 + bob * 0.4 + jitter, 5.6, 7, 2);
+      ctx.fill();
+      // Head.
+      ctx.fillStyle = PALETTE.skinTones[(i + tier) % PALETTE.skinTones.length];
+      ctx.beginPath();
+      ctx.arc(x, yBase - 4 + bob * 0.4 + jitter, 2.6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -120,6 +174,35 @@ function drawPitch(ctx) {
     ctx.fillStyle = i % 2 === 0 ? PALETTE.pitchLight : PALETTE.pitchDark;
     ctx.fillRect(PITCH.x + (i * PITCH.width) / 10, PITCH.y, PITCH.width / 10, PITCH.height);
   }
+  // Fine grass texture: deterministic short strokes, low alpha.
+  ctx.save();
+  for (let i = 0; i < 320; i++) {
+    const gx = PITCH.x + ((i * 97.31) % PITCH.width);
+    const gy = PITCH.y + ((i * 57.77) % PITCH.height);
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + 3, gy + 1);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // Vertical light falloff: brighter under the floodlights, darker at the far edge.
+  const light = ctx.createLinearGradient(0, PITCH.y, 0, PITCH.y + PITCH.height);
+  light.addColorStop(0, 'rgba(255,255,255,0.07)');
+  light.addColorStop(0.45, 'rgba(255,255,255,0)');
+  light.addColorStop(1, 'rgba(0,0,0,0.14)');
+  ctx.fillStyle = light;
+  ctx.fillRect(PITCH.x, PITCH.y, PITCH.width, PITCH.height);
+  // Radial vignette: the edges of the pitch fall into shadow.
+  const vig = ctx.createRadialGradient(
+    PITCH.x + PITCH.width / 2, PITCH.y + PITCH.height / 2, PITCH.height * 0.42,
+    PITCH.x + PITCH.width / 2, PITCH.y + PITCH.height / 2, PITCH.width * 0.62,
+  );
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.30)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(PITCH.x, PITCH.y, PITCH.width, PITCH.height);
   // Touchline glow and markings.
   ctx.strokeStyle = PALETTE.pitchLine;
   ctx.lineWidth = PITCH.lineWidth;
@@ -167,26 +250,27 @@ function drawGoals(ctx) {
   for (const side of [0, 1]) {
     const x0 = side === 0 ? PITCH.x : PITCH.x + PITCH.width;
     const dir = side === 0 ? -1 : 1;
-    // Net.
+    // Net, denser mesh.
     ctx.fillStyle = 'rgba(255,255,255,0.10)';
     ctx.fillRect(Math.min(x0, x0 + dir * PITCH.goalDepth), goalTop, PITCH.goalDepth, PITCH.goalWidth);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.32)';
     ctx.lineWidth = 1;
-    for (let i = 1; i < 5; i++) {
+    for (let i = 1; i < 9; i++) {
       ctx.beginPath();
-      ctx.moveTo(x0 + dir * (i * PITCH.goalDepth) / 5, goalTop);
-      ctx.lineTo(x0 + dir * (i * PITCH.goalDepth) / 5, goalTop + PITCH.goalWidth);
+      ctx.moveTo(x0 + dir * (i * PITCH.goalDepth) / 9, goalTop);
+      ctx.lineTo(x0 + dir * (i * PITCH.goalDepth) / 9, goalTop + PITCH.goalWidth);
       ctx.stroke();
     }
-    for (let i = 1; i < 6; i++) {
+    for (let i = 1; i < 11; i++) {
       ctx.beginPath();
-      ctx.moveTo(x0, goalTop + (i * PITCH.goalWidth) / 6);
-      ctx.lineTo(x0 + dir * PITCH.goalDepth, goalTop + (i * PITCH.goalWidth) / 6);
+      ctx.moveTo(x0, goalTop + (i * PITCH.goalWidth) / 11);
+      ctx.lineTo(x0 + dir * PITCH.goalDepth, goalTop + (i * PITCH.goalWidth) / 11);
       ctx.stroke();
     }
-    // Posts and crossbar.
+    // Posts and crossbar, white with a highlight edge.
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x0, goalTop);
     ctx.lineTo(x0, goalTop + PITCH.goalWidth);
@@ -199,16 +283,36 @@ function drawGoals(ctx) {
     ctx.moveTo(x0, goalTop + PITCH.goalWidth);
     ctx.lineTo(x0 + dir * PITCH.goalDepth, goalTop + PITCH.goalWidth);
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x0 - dir * 1.5, goalTop);
+    ctx.lineTo(x0 - dir * 1.5, goalTop + PITCH.goalWidth);
+    ctx.stroke();
   }
 }
 
 function drawPlayer(ctx, p, isControlled, t) {
   const team = TEAMS[p.teamId];
+  const isGK = p.role === 'GK';
+  const kit = isGK ? PALETTE.gkKit : team.kit;
+  const trim = isGK ? '#ffffff' : team.kitTrim;
+  const skin = PALETTE.skinTones[p.index % PALETTE.skinTones.length];
   const bob = p.sprinting ? Math.sin(t * 18 + p.index) * 1.5 : Math.sin(t * 4 + p.index) * 0.8;
-  // Shadow.
+  // Lean into the facing direction; head leads slightly.
+  const lean = Math.cos(p.facing) * 3.5;
+  const cx = p.x + lean;
+  const cy = p.y + bob;
+  // Running cycle: legs swing opposite, arms counter-swing.
+  const runPhase = t * (p.sprinting ? 16 : 9) + p.index * 1.7;
+  const swing = p.sprinting ? 8 : 5.5;
+  const s1 = Math.sin(runPhase) * swing;
+  const s2 = Math.sin(runPhase + Math.PI) * swing;
+  // Shadow (collision radius stays PHYSICS.playerRadius = 15; the figure is
+  // drawn inside that footprint).
   ctx.fillStyle = 'rgba(0,0,0,0.30)';
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + 13, 13, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(p.x, p.y + 15, 13, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
   // Controlled-player ring.
   if (isControlled) {
@@ -218,26 +322,75 @@ function drawPlayer(ctx, p, isControlled, t) {
     ctx.arc(p.x, p.y + bob, 21 + Math.sin(t * 5) * 1.5, 0, Math.PI * 2);
     ctx.stroke();
   }
-  // Body: kit circle with trim ring and number.
-  ctx.fillStyle = team.kit;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // Legs: dark socks, kit boots.
+  ctx.strokeStyle = '#20242e';
+  ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.arc(p.x, p.y + bob, PHYSICS.playerRadius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = team.kitTrim;
-  ctx.lineWidth = 3;
+  ctx.moveTo(cx - 3, cy + 2);
+  ctx.lineTo(cx - 4 + s1, cy + 14);
+  ctx.moveTo(cx + 3, cy + 2);
+  ctx.lineTo(cx + 4 + s2, cy + 14);
   ctx.stroke();
+  ctx.fillStyle = kit;
+  ctx.beginPath();
+  ctx.arc(cx - 4 + s1, cy + 14, 3, 0, Math.PI * 2);
+  ctx.arc(cx + 4 + s2, cy + 14, 3, 0, Math.PI * 2);
+  ctx.fill();
+  // Shorts: trim-coloured, slightly wider than the torso.
+  ctx.fillStyle = trim;
+  ctx.beginPath();
+  ctx.roundRect(cx - 8, cy - 1, 16, 6, 2.5);
+  ctx.fill();
+  // Torso: kit capsule with a shading strip and a trim collar.
+  ctx.fillStyle = kit;
+  ctx.beginPath();
+  ctx.roundRect(cx - 8, cy - 12, 16, 13, 5);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  // Shading falls on the side away from the facing direction, so the
+  // torso itself shows which way the player is turned.
+  const shadeX = Math.cos(p.facing) >= 0 ? cx + 4 : cx - 8;
+  ctx.roundRect(shadeX, cy - 12, 4, 13, 2);
+  ctx.fill();
+  ctx.fillStyle = trim;
+  ctx.fillRect(cx - 8, cy - 12, 16, 2);
+  // Arms: kit sleeves, counter-swinging with the legs — drawn wide enough
+  // to read at match scale.
+  ctx.strokeStyle = kit;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx - 8, cy - 9);
+  ctx.lineTo(cx - 12 - s2 * 0.6, cy + 2);
+  ctx.moveTo(cx + 8, cy - 9);
+  ctx.lineTo(cx + 12 - s1 * 0.6, cy + 2);
+  ctx.stroke();
+  // Head: skin, hair cap in trim, kit headband.
+  const hx = cx + Math.cos(p.facing) * 2.5;
+  const hy = cy - 17;
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(hx, hy, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = trim;
+  ctx.beginPath();
+  ctx.arc(hx, hy - 1, 5.5, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = kit;
+  ctx.fillRect(hx - 5.5, hy - 2.5, 11, 2.4);
+  // Chest badge: small white badge with the shirt number (~9px).
+  ctx.fillStyle = 'rgba(255,255,255,0.94)';
+  ctx.beginPath();
+  ctx.roundRect(cx - 5, cy - 9, 10, 8, 2);
+  ctx.fill();
   ctx.fillStyle = team.kitTrim;
-  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.font = 'bold 8px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(p.number), p.x, p.y + bob + 0.5);
-  // Facing tick.
-  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(p.x + Math.cos(p.facing) * 10, p.y + bob + Math.sin(p.facing) * 10);
-  ctx.lineTo(p.x + Math.cos(p.facing) * 17, p.y + bob + Math.sin(p.facing) * 17);
-  ctx.stroke();
+  ctx.fillText(String(p.number), cx, cy - 4.5);
+  ctx.restore();
   // Stamina bar under the controlled player.
   if (isControlled) {
     const w = 44;
@@ -305,7 +458,7 @@ function drawScoreboard(ctx, match) {
   const w = 560;
   const x = (W - w) / 2;
   const y = 12;
-  glassPanel(ctx, x, y, w, 52, 14);
+  glassPanel(ctx, x, y, w, 56, 14);
   ctx.textBaseline = 'middle';
   // Home side.
   ctx.fillStyle = TEAMS.home.kit;
@@ -319,13 +472,21 @@ function drawScoreboard(ctx, match) {
   ctx.font = '800 30px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(String(match.scoreHome), x + 218, y + 27);
-  // Clock in the middle.
+  // Gold dividers separating the team names from the scores — kept well
+  // clear of the centre clock (a divider through the timer reads as a bug).
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 2;
+  for (const dx of [x + 180, x + w - 180]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, y + 12);
+    ctx.lineTo(dx, y + 44);
+    ctx.stroke();
+  }
+  // Clock in the middle, alone in the panel — no sub-label underneath it,
+  // so nothing can ever read as overlapping the time.
   ctx.font = '800 24px system-ui, sans-serif';
   ctx.fillStyle = PALETTE.goldSoft;
-  ctx.fillText(clockText(match), x + w / 2, y + 24);
-  ctx.font = '600 10px system-ui, sans-serif';
-  ctx.fillStyle = PALETTE.muted;
-  ctx.fillText('AURORA CUP · FINAL', x + w / 2, y + 44);
+  ctx.fillText(clockText(match), x + w / 2, y + 28);
   // Away side.
   ctx.font = '800 30px system-ui, sans-serif';
   ctx.fillStyle = PALETTE.text;
@@ -337,14 +498,16 @@ function drawScoreboard(ctx, match) {
   ctx.font = '600 17px system-ui, sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('BOREALIS UTD', x + w - 52, y + 27);
-  // Shots + possession strip under the board.
+  // Shots + possession strip under the board — hidden on the menu, where
+  // the title sits in the same band.
+  if (match.phase === PHASE.MENU) return;
   ctx.font = '600 12px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.muted;
   ctx.fillText(
     `Shots ${match.stats.homeShots}–${match.stats.awayShots}   ·   Possession ${possessionPercent(match)}%–${100 - possessionPercent(match)}%   ·   Tackles ${match.stats.tackles}`,
     x + w / 2,
-    y + 68,
+    y + 72,
   );
 }
 
@@ -354,7 +517,7 @@ function drawBanner(ctx, match, t) {
   ctx.translate(W / 2, 300);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 84px system-ui, sans-serif';
+  ctx.font = '900 72px system-ui, sans-serif';
   ctx.shadowColor = 'rgba(245,197,66,0.65)';
   ctx.shadowBlur = 34;
   ctx.fillStyle = PALETTE.gold;
@@ -362,7 +525,13 @@ function drawBanner(ctx, match, t) {
   ctx.shadowBlur = 0;
   ctx.font = '600 22px system-ui, sans-serif';
   ctx.fillStyle = PALETTE.text;
-  ctx.fillText(match.banner.sub, 0, 62);
+  ctx.fillText(match.banner.sub, 0, 56);
+  // Scorer sub-line, when the match knows who scored.
+  if (match.goalScorer) {
+    ctx.font = '600 15px system-ui, sans-serif';
+    ctx.fillStyle = PALETTE.goldSoft;
+    ctx.fillText(`Scorer — No. ${match.goalScorer.number} · ${match.goalScorer.role}`, 0, 86);
+  }
   ctx.restore();
 }
 
@@ -379,37 +548,57 @@ function drawHintBar(ctx, match) {
   ctx.fillText(hints, W / 2, y + 13);
 }
 
+function drawChip(ctx, cx, y, label, color) {
+  ctx.font = '700 17px system-ui, sans-serif';
+  const w = ctx.measureText(label).width + 34;
+  const x = cx - w / 2;
+  ctx.fillStyle = 'rgba(10, 18, 38, 0.72)';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, 34, 17);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x + 17, y + 17, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = PALETTE.text;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x + 30, y + 18);
+}
+
 function drawMenu(ctx, match, t) {
   ctx.fillStyle = 'rgba(6, 10, 26, 0.55)';
   ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  // Title lives in the sky band above the pitch — the middle of the
+  // pitch stays clear.
   ctx.save();
   ctx.shadowColor = 'rgba(45, 212, 191, 0.8)';
-  ctx.shadowBlur = 40;
+  ctx.shadowBlur = 32;
   ctx.fillStyle = PALETTE.gold;
-  ctx.font = '900 92px system-ui, sans-serif';
-  ctx.fillText('AURORA CUP', W / 2, 268);
+  ctx.font = '900 60px system-ui, sans-serif';
+  ctx.fillText('AURORA CUP', W / 2, 106);
   ctx.restore();
   ctx.fillStyle = PALETTE.text;
-  ctx.font = '600 26px system-ui, sans-serif';
-  ctx.fillText('A five-a-side final under the northern lights', W / 2, 336);
-  ctx.font = '600 20px system-ui, sans-serif';
-  ctx.fillStyle = TEAMS.home.kit;
-  ctx.fillText('AURORA FC', W / 2 - 150, 396);
+  ctx.font = '600 21px system-ui, sans-serif';
+  ctx.fillText('A five-a-side final under the northern lights', W / 2, 146);
+  // Team chips, high on the pitch — never over the centre circle.
+  drawChip(ctx, W / 2 - 170, 178, 'AURORA FC', TEAMS.home.kit);
   ctx.fillStyle = PALETTE.muted;
-  ctx.fillText('vs', W / 2, 396);
-  ctx.fillStyle = TEAMS.away.kit;
-  ctx.fillText('BOREALIS UNITED', W / 2 + 150, 396);
+  ctx.font = '700 16px system-ui, sans-serif';
+  ctx.fillText('vs', W / 2, 196);
+  drawChip(ctx, W / 2 + 170, 178, 'BOREALIS UNITED', TEAMS.away.kit);
   ctx.fillStyle = PALETTE.text;
   ctx.font = '600 17px system-ui, sans-serif';
   const pulse = 0.65 + Math.sin(t * 3) * 0.35;
   ctx.globalAlpha = pulse;
-  ctx.fillText('▶  Press ENTER or click to kick off  ·  2:00 on the clock, first to the final whistle wins', W / 2, 470);
+  ctx.fillText('Press ENTER or click to kick off  ·  2:00 on the clock', W / 2, 248);
   ctx.globalAlpha = 1;
-  ctx.font = '600 14px system-ui, sans-serif';
-  ctx.fillStyle = PALETTE.muted;
-  ctx.fillText('Move with WASD or arrows · SPACE passes · CLICK or J shoots toward the mouse · SHIFT sprints · Q switches player', W / 2, 512);
+  // Controls live only in the bottom hint bar.
 }
 
 function drawFullTime(ctx, match) {
@@ -420,11 +609,25 @@ function drawFullTime(ctx, match) {
   const x = (W - w) / 2;
   const y = 190;
   glassPanel(ctx, x, y, w, h, 20);
+  // Gold rule across the top of the panel, keeping the aurora identity.
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 24, y + 14);
+  ctx.lineTo(x + w - 24, y + 14);
+  ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = PALETTE.gold;
   ctx.font = '900 44px system-ui, sans-serif';
   ctx.fillText('FULL TIME', W / 2, y + 52);
+  // Gold divider under the title.
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 90, y + 82);
+  ctx.lineTo(W / 2 + 90, y + 82);
+  ctx.stroke();
   ctx.fillStyle = PALETTE.text;
   ctx.font = '800 58px system-ui, sans-serif';
   ctx.fillText(`${match.scoreHome}  –  ${match.scoreAway}`, W / 2, y + 132);
@@ -434,18 +637,25 @@ function drawFullTime(ctx, match) {
   const winner = match.scoreHome > match.scoreAway ? 'Aurora FC lift the Aurora Cup!'
     : match.scoreAway > match.scoreHome ? 'Borealis United lift the Aurora Cup!'
       : 'Honours even under the lights — a draw.';
+  // Winner line on a soft gold pill.
+  ctx.font = '600 19px system-ui, sans-serif';
+  const ww = ctx.measureText(winner).width + 36;
+  ctx.fillStyle = 'rgba(245,197,66,0.12)';
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - ww / 2, y + 206, ww, 32, 16);
+  ctx.fill();
   ctx.fillStyle = PALETTE.text;
-  ctx.fillText(winner, W / 2, y + 222);
+  ctx.fillText(winner, W / 2, y + 223);
   ctx.font = '600 15px system-ui, sans-serif';
   ctx.fillStyle = PALETTE.muted;
   ctx.fillText(
     `Shots ${match.stats.homeShots}–${match.stats.awayShots}   ·   Possession ${possessionPercent(match)}%–${100 - possessionPercent(match)}%   ·   Tackles ${match.stats.tackles}`,
     W / 2,
-    y + 258,
+    y + 262,
   );
   ctx.fillStyle = PALETTE.goldSoft;
   ctx.font = '600 16px system-ui, sans-serif';
-  ctx.fillText('Press R to play again', W / 2, y + 300);
+  ctx.fillText('Press R to play again', W / 2, y + 302);
 }
 
 function drawPaused(ctx) {
